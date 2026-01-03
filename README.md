@@ -1,111 +1,142 @@
-# ギタースケールわかる君 (Guitar Scale Visualizer)
+# ギターコード・ボイシング・ビジュアライザー
 
-ギターの指板上でスケールを視覚化し、音源を自動解析してスケールを検出するWebアプリケーション。
+既存の「ギタースケールわかる君」の姉妹版として、コードのボイシングを視覚化し、実際の響きを確認できるアプリケーションです。
 
 ## 主な機能
 
-- **スケール可視化**: 13種類のスケール（メジャー、マイナー、ペンタトニック、都節など）をギター指板上に表示
-- **音源自動解析**: MP3/WAV/M4Aファイルをアップロードして、自動的にキーとスケールを検出
-- **YouTube参考動画**: 各スケールとルート音に対応した参考動画を表示
-- **レスポンシブ対応**: モバイルでは指板を90度回転表示可能
+### 1. コード選択
+- **ルート音**: C, C#, Db, D, ... など全音名対応
+- **Triad（必須）**: major, minor, diminished, augmented, sus2, sus4
+- **Seventh（任意）**: なし, M7, m7, dim7
+- **Tensions（任意）**: b9, 9, #9, 11, #11, b13, 13（複数選択可）
+- **Omits（任意）**: omit3, omit5, omit7（複数選択可）
+
+### 2. ボイシング生成
+- **弦数の多様化**: 3/4/5/6弦の連続弦セットに対応
+- **ポジション別サンプリング戦略**（300サンプル → 上位30件を保持）:
+  - **ローコード（40%）**: 0-3フレット範囲で典型的なオープンコード生成
+  - **ミドルコード（30%）**: 4-7フレットをセーハ位置として±3フレット範囲
+  - **ハイコード（30%）**: 8-12フレットをセーハ位置として±3フレット範囲
+  - ローコード（全押弦が3フレット以内）に+40点ボーナス
+  - CAGEDシステムの典型的なオープンコードを優先的に生成
+- **人間の指の制約を考慮したスコアリング**:
+  - **3-4弦**: セーハなし前提、3フレット以内なら高スコア
+    - **3弦ハイコード特典**: 4F以上で3フレット以内に収まる場合+25点ボーナス
+  - **5-6弦（セーハあり）**: 最小フレットから3フレット以内なら高スコア
+  - **5-6弦（セーハなし）**: 開放弦なしは減点
+  - **セーハ判定**: 同じフレットに2本以上の弦があればセーハと判定
+  - オープン弦使用（控えめに加点+2/弦）
+  - **最低音の度数制約**（音楽理論に基づく）:
+    - **【厳格】5-6弦の0-4Fではルート音のみ許可**: ルート以外は完全除外
+    - **7度が最低音**: 完全除外（不安定な響き）
+    - **3度が5-6弦で最低音**: 軽く減点-10（不明瞭な響き）
+    - **ルートが最低音**: +20点ボーナス（推奨）
+  - 3rdの存在（sus以外）
+
+### 3. 音響きを確認
+- **Tone.js**を使った実音再生
+- ボタンを押すたびにランダムに別のボイシングへ切り替え
+- 指板上でハイライト表示
+
+### 4. 指板表示
+- コード構成音を薄く表示
+- 選択中のボイシングを青色（ルートは黄色）でハイライト
+- モバイル対応（回転表示）
+
+## 音楽理論の実装
+
+### 厳密な音名処理
+既存のスケールアプリと同様、PitchSpelling（letter + accidental）を基準に処理:
+- **bb7（diminished 7th）**: メジャースケール上の7度音名を起点に2回フラット
+  - 例: F#dim7の場合、F# major scaleの7度はE# → E → Eb
+  - **pitch class起点の処理は禁止**（異名同音事故防止）
+
+### テスト済みコード例
+
+#### E♭m7
+- 構成音: E♭ - G♭ - B♭ - D♭
+- 全て♭系で統一された表記
+
+#### D♭Maj7
+- 構成音: D♭ - F - A♭ - C
+- ♭系キーとして適切に処理
+
+#### F#dim7
+- 構成音: F♯ - A - C - E♭
+- **bb7がE♭として正しく処理**（Ebbにならない）
 
 ## 技術スタック
 
-### フロントエンド
-- Next.js 16.0.4 (App Router + Turbopack)
-- React 19.2.0
-- TypeScript 5
-- Tailwind CSS 4
-- Kiwi Maru フォント
+- **Next.js 16** (App Router)
+- **TypeScript**
+- **Tailwind CSS**
+- **Tone.js** (音声合成)
+- 既存の音楽理論エンジン（PitchSpelling, ScaleEngine）を流用
 
-### バックエンド
-- Python 3.11
-- FastAPI
-- librosa (音源解析)
-- Docker + Docker Compose
+## 実装ファイル構成
 
-## セットアップ
+```
+lib/
+├── chords/
+│   ├── chordSpec.ts          # コード定義型
+│   ├── chordDegrees.ts       # 度数ラベル生成
+│   ├── buildChordTones.ts    # コードトーン生成（PitchSpelling変換）
+│   └── test.ts               # テストスクリプト
+├── voicing/
+│   └── guitarVoicing.ts      # ボイシング生成＋スコアリング
+├── audio.ts                  # Tone.js音声再生
+├── pitchSpelling.ts          # 既存の音名処理
+└── scaleEngine.ts            # 既存のスケールエンジン
 
-### 1. 環境変数の設定
+components/
+├── ChordSelector.tsx         # コード選択UI
+└── ChordFretboard.tsx        # 指板表示（ハイライト対応）
 
-`.env.local.example` をコピーして `.env.local` を作成:
-
-```bash
-cp .env.local.example .env.local
+app/
+└── page.tsx                  # メインページ
 ```
 
-`.env.local` を編集してパスを設定:
-
-```env
-PYTHON_BACKEND_URL=http://localhost:8000
-STORAGE_MODE=local
-TMP_DIR=/path/to/your/guitar-scale-app/python-backend/uploads
-```
-
-### 2. フロントエンドの起動
+## 開発・実行
 
 ```bash
+# 依存関係インストール
 npm install
+
+# 開発サーバー起動
 npm run dev
+# → http://localhost:3000
+
+# TypeScriptチェック
+npx tsc --noEmit
+
+# テスト実行
+npx tsx lib/chords/test.ts
 ```
 
-http://localhost:3000 でアクセス可能
+## 設計方針
 
-### 3. バックエンド（Python）の起動
+### 1. 既存資産の再利用
+- PitchSpelling / 度数生成エンジン
+- 異名同音strict/friendly方針
+- チューニング対応
 
-#### Docker を使う場合（推奨）
+### 2. MVP戦略（完璧を目指さない）
+- 全探索ではなくランダムサンプリング
+- 標準6弦ギターに特化（現時点）
+- 音域は0-12フレット
 
-```bash
-cd python-backend
-docker compose up --build
-```
+### 3. 音楽理論的厳密性
+- **pitch class丸め禁止**
+- 度数操作は常に音名（letter）起点
+- sus2(11) と sus4(9) は構造が違えば別物として扱う
 
-バックエンドは http://localhost:8000 で起動します。
+## 今後の拡張可能性
 
-詳細は `python-backend/DOCKER_DEPLOY.md` を参照。
-
-#### ローカル環境で起動する場合
-
-```bash
-cd python-backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
-
-## ビルド
-
-```bash
-npm run build
-npm start
-```
-
-## プロジェクト構造
-
-```
-guitar-scale-app/
-├── app/                    # Next.js App Router
-│   ├── page.tsx           # メインページ（スケール選択・表示）
-│   ├── analysis/          # 音源解析ページ
-│   └── api/               # API Routes
-├── components/            # Reactコンポーネント
-│   ├── GuitarFretboard.tsx
-│   ├── AudioAnalyzer.tsx
-│   └── ...
-├── lib/                   # ユーティリティ・ロジック
-│   └── scales.ts          # スケール定義・計算
-├── python-backend/        # Pythonバックエンド
-│   ├── main.py           # FastAPI アプリ
-│   ├── Dockerfile
-│   ├── docker-compose.yml
-│   └── uploads/          # アップロードファイル保存先
-└── .env.local            # 環境変数（要作成）
-```
-
-## 対応スケール
-
-メジャー、マイナー、ハーモニックマイナー、メロディックマイナー、ドリアン、フリジアン、リディアン、ミクソリディアン、ロクリアン、メジャーペンタトニック、マイナーペンタトニック、ブルース、都節（宮古節）
+- [ ] 7/8/9弦ギター、ベース対応
+- [ ] オクターブ指定（現在は自動配置）
+- [ ] 転回形の指定
+- [ ] ボイシングのお気に入り保存
+- [ ] YouTube参考動画連携
 
 ## ライセンス
 

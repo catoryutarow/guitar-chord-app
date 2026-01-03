@@ -1,5 +1,5 @@
 {
-  "name": "guitar-scale-app",
+  "name": "guitar-chord-app",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -12,7 +12,8 @@
     "@vercel/blob": "^2.0.0",
     "next": "^16.1.1",
     "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react-dom": "19.2.0",
+    "tone": "^15.1.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

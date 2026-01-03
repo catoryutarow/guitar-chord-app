@@ -11,8 +11,8 @@ const kiwiMaru = Kiwi_Maru({
 });
 
 export const metadata: Metadata = {
-  title: "ギタースケールわかる君",
-  description: "ギタースケールを視覚的に学べるアプリケーション",
+  title: "ギターコード・ボイシング・ビジュアライザー",
+  description: "ギターコードのボイシングを視覚的に学び、実際の響きを確認できるアプリケーション",
 };
 
 export default function RootLayout({
